@@ -1,0 +1,39 @@
+name: Tests
+on:
+  push:
+    branches: [main, 'handoff/**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-22.04
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ['3.8', '3.12']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install from package metadata in a virtual environment
+        run: |
+          python -m venv "$RUNNER_TEMP/kethuda-venv"
+          "$RUNNER_TEMP/kethuda-venv/bin/python" -m pip install .
+          "$RUNNER_TEMP/kethuda-venv/bin/python" -m pip check
+      - name: Check entry point and run tests in disposable home
+        run: |
+          export HOME="$(mktemp -d)"
+          export PYTHONDONTWRITEBYTECODE=1
+          export PATH="$RUNNER_TEMP/kethuda-venv/bin:$PATH"
+          bash -n install.sh
+          bash -n uninstall.sh
+          command -v kethuda
+          kethuda surum
+          python -m unittest discover -s tests -v
+          git diff --exit-code

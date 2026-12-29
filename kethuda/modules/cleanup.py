@@ -159,7 +159,7 @@ def temizlik_alanlarini_analiz_et() -> List[Dict[str, Any]]:
             "sayi": u_tmp_sayi,
             "boyut": u_tmp_boyut,
             "guvenli": True,
-            "aciklama": "Kullanıcınıza ait güvenle silinebilir geçici dosyalar",
+            "aciklama": "Yalnız bilgi; otomatik temizlenmez",
         }
     )
 
@@ -172,8 +172,8 @@ def temizlik_onizlemesini_goster() -> int:
     print(f"  {c_dim('Sistem taranıyor, silinebilecek güvenli alanlar hesaplanıyor...')}\n")
 
     alanlar = temizlik_alanlarini_analiz_et()
-    toplam_kazanc = sum(a["boyut"] for a in alanlar)
-    toplam_dosya = sum(a["sayi"] for a in alanlar)
+    toplam_kazanc = sum(a["boyut"] for a in alanlar if a["id"] != "user_tmp")
+    toplam_dosya = sum(a["sayi"] for a in alanlar if a["id"] != "user_tmp")
 
     satirlar = []
     for a in alanlar:
@@ -205,7 +205,7 @@ def temizlik_onizlemesini_goster() -> int:
 def temizligi_calistir(otomatik_onay: bool = False) -> int:
     """Kullanıcı onayı alarak temizlik işlemini güvenle yürütür."""
     baslik_yazdir("GÜVENLİ TEMİZLİK İŞLEMİ")
-    alanlar = temizlik_alanlarini_analiz_et()
+    alanlar = [a for a in temizlik_alanlarini_analiz_et() if a["id"] != "user_tmp"]
     toplam_kazanc = sum(a["boyut"] for a in alanlar)
     toplam_dosya = sum(a["sayi"] for a in alanlar)
 
@@ -227,6 +227,15 @@ def temizligi_calistir(otomatik_onay: bool = False) -> int:
     silinen_dosya = 0
     db = get_database()
     home = Path.home()
+    hatalar = []
+    # If privileged cleanup is requested, fail before local writes when denied.
+    if any(a["id"] == "apt_cache" and a["sayi"] > 0 for a in alanlar):
+        kod, _, err = guvenli_komut_calistir(["apt-get", "clean"], sudo_kullan=True)
+        if kod != 0:
+            print(f"{rozet_hata()} APT önbelleği temizlenemedi; yerel işlem başlatılmadı: {err}")
+            db.kaydet("TEMİZLİK", "kethuda temizlik calistir", "BAŞARISIZ", True, err)
+            return 1
+        log_bilgi("APT önbelleği 'apt-get clean' ile temizlendi.")
 
     # 1. Çöp Kutusu
     trash_path = home / ".local" / "share" / "Trash"
@@ -242,10 +251,10 @@ def temizligi_calistir(otomatik_onay: bool = False) -> int:
                             silinen_bayt += sz
                             silinen_dosya += 1
                         elif item.is_dir():
-                            shutil.rmtree(item, ignore_errors=True)
+                            shutil.rmtree(item)
                             silinen_dosya += 1
-                    except Exception:
-                        pass
+                    except OSError as exc:
+                        hatalar.append(f"{item}: {exc}")
 
     # 2. Thumbnails
     thumb_path = home / ".cache" / "thumbnails"
@@ -257,8 +266,8 @@ def temizligi_calistir(otomatik_onay: bool = False) -> int:
                     item.unlink()
                     silinen_bayt += sz
                     silinen_dosya += 1
-                except Exception:
-                    pass
+                except OSError as exc:
+                    hatalar.append(f"{item}: {exc}")
 
     # 3. Cache Logs
     cache_path = home / ".cache"
@@ -270,15 +279,17 @@ def temizligi_calistir(otomatik_onay: bool = False) -> int:
                     item.unlink()
                     silinen_bayt += sz
                     silinen_dosya += 1
-                except Exception:
-                    pass
-
-    # 4. APT Cache (clean)
-    kod, out, err = guvenli_komut_calistir(["apt-get", "clean"], sudo_kullan=True)
-    if kod == 0:
-        log_bilgi("APT önbelleği 'apt-get clean' ile temizlendi.")
+                except OSError as exc:
+                    hatalar.append(f"{item}: {exc}")
 
     detay = f"{silinen_dosya} dosya temizlendi, {bayt_bicimlendir(silinen_bayt)} alan kazanıldı."
+    if hatalar:
+        for hata in hatalar:
+            print(f"{rozet_hata()} {hata}")
+        print(f"{rozet_uyari()} Temizlik kısmen tamamlandı: {detay}")
+        db.kaydet("TEMİZLİK", "kethuda temizlik calistir", "BAŞARISIZ", True,
+                   f"{detay} {len(hatalar)} hata.")
+        return 1
     db.kaydet("TEMİZLİK", "kethuda temizlik calistir", "BAŞARILI", True, detay)
     log_bilgi(f"Temizlik tamamlandı: {detay}")
 

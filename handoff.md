@@ -23,3 +23,11 @@ KETHUDA 1.0.0, Linux yönetimi için komut satırı ve etkileşimli kabuk sunuyo
 Önce `bash -n install.sh` ve `bash -n uninstall.sh`, sonra `python3 -m unittest discover -s tests -v` çalıştır. Sistem bağlantısı denemelerini yalnızca atılabilir Linux ortamında yap. Kurulum ve kaldırma öncesi PATH sonuçlarını karşılaştır.
 
 Bu devirde yalnızca belge değişti. Bulgular seçili dosyaların statik incelemesine dayanıyor. Çalışma zamanı testleri yapılmadı. İşleri kapatırken denenen sürümü, ortamı ve beklenen sonuçla gerçekleşen sonucu kaydet.
+
+## 29 Aralık — Kurulum, sınır testleri ve paket temizliği
+
+- P1: kullanıcıya özel işaretli `~/.local/lib/kethuda/venv` ortamı, `pyproject.toml` paket bağımlılıkları ve aynı paket giriş noktası. Sistem Python/sudo/kısayol değişikliği yok; yabancı başlatıcı ve kurulum dizini korunuyor, bozuk sahipli bağlantı kaldırılabiliyor, veri temizliği ayrı onaylı. 4 ilk regresyon baz sürümde başarısız; yeni toplam 7 kurulum testi geçti.
+- Gerçek izole HOME/checkout kurulumu (Python 3.12.16): KETHUDA 1.0.0, psutil 7.2.2, paket koşulu psutil>=5.8.0, pip check başarılı; komut PATH'ten çalıştı, kaldırma sonrası bağlantı yok ve sahte yapılandırma korunmuş. Gerçek host kurulum/servis değişikliği yapılmadı.
+- P2: izin reddi açık hata; başarısız paket kaldırma önizlemesi gerçek kaldırmayı başlatmaz; APT önbelleği izin reddi yerel temizlikten önce durdurur ve başarısız dosya işlemi başarı olarak kaydedilmez. 7 yönlendirici/izin regresyonu (4'ü bazda başarısız); mutating subprocess'ler mock, yerel dosyalar geçici HOME. /tmp yalnız bilgi amaçlı analiz.
+- P3: 36 üretilmiş .pyc dosyası Git takibinden çıkarıldı, kaynaklar ve kullanıcı verisi korunuyor; .gitignore eklendi. Python 3.12.16 ortamında 54/54 test, shell syntax ve diff kontrolü başarılı. CI Python 3.8 ve 3.12 matrisi eklendi; uzak çalıştırma sonucu ayrıca doğrulanacak.
+- Kalan: gerçek kullanıcının Ubuntu cihazı ve sudo/systemd/APT mutasyonları test edilmedi; bunlar bu kapsamın dışındadır. Ocak 6 oturumu yalnız kalan doğrulama için.

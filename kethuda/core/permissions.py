@@ -160,5 +160,7 @@ def guvenli_komut_calistir(
         return -2, "", f"Komut zaman aşımına uğradı ({zaman_asimi} saniye)."
     except FileNotFoundError:
         return -3, "", f"Komut bulunamadı: {calistirilacak[0]}"
+    except PermissionError:
+        return -5, "", f"Komut için izin reddedildi: {calistirilacak[0]}"
     except Exception as e:
         return -4, "", f"Komut çalıştırılırken beklenmeyen hata: {str(e)}"

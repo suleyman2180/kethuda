@@ -122,7 +122,8 @@ kethuda surum
 ### Gereksinimler
 - Ubuntu Linux (veya Debian tabanlı dağıtımlar)
 - Python 3.8 veya üzeri
-- `psutil` Python kütüphanesi
+- Python sanal ortam desteği (Ubuntu/Debian: `python3-venv`)
+- Kurulum, `pyproject.toml` üzerinden `psutil>=5.8.0` bağımlılığını yükler.
 
 ### Kurulum:
 ```bash
@@ -130,13 +131,15 @@ cd ~/Masaüstü/kethuda
 chmod +x install.sh
 ./install.sh
 ```
-Kurulum betiği işletim sistemi sürümünü, Python sürümünü ve bağımlılıkları kontrol eder; `~/.local/bin/kethuda` çalıştırılabilir dosyasını ve gerekli kullanıcı dizinlerini oluşturur.
+Kurulum, `~/.local/lib/kethuda/venv` içinde izole bir Python ortamına paketi kurar ve `~/.local/bin/kethuda` bağlantısını oluşturur. Sistem Python'una paket yüklemez, sudo kullanmaz, sistem kısayollarını ve kabuk ayarlarını değiştirmez.
+
+Komut PATH'te değilse: `export PATH="$HOME/.local/bin:$PATH"`. Kurulum sonrasında `kethuda surum` ile doğrulayın. Başka bir kurulumun mevcut dosyası veya bağlantısı bulunursa betik durur; eski sürümün normal dosya biçimindeki başlatıcısı otomatik olarak üzerine yazılmaz.
 
 ### Kaldırma:
 ```bash
 ./uninstall.sh
 ```
-Kaldırma işlemi komut kısayollarını kaldırır; kullanıcı yapılandırması ve geçmiş kayıtlarını varsayılan olarak silmez (ancak kullanıcı isterse açık onayla silebilir).
+Kaldırma, yalnızca bu betiğin işaretli sanal ortamını ve kendisine ait bağlantıyı kaldırır. Başka kurulumlar ve sistem bağlantıları korunur. Yapılandırma, geçmiş ve günlükler varsayılan olarak korunur; veri temizliği için ayrı açık onay gerekir.
 
 ---
 
