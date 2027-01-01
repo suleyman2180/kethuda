@@ -5,6 +5,7 @@ Kullanıcı tercihlerini kalıcı olarak saklar ve yönetir.
 
 import os
 import json
+import tempfile
 from pathlib import Path
 from typing import Dict, Any, Optional
 
@@ -109,13 +110,25 @@ class ConfigManager:
 
     def kaydet(self) -> bool:
         """Mevcut ayarları JSON dosyasına yazar."""
+        gecici = None
         try:
             self._dizinleri_olustur()
-            with open(self.config_file, "w", encoding="utf-8") as f:
-                json.dump(self._ayarlar, f, ensure_ascii=False, indent=2)
+            with tempfile.NamedTemporaryFile(mode="w",encoding="utf-8",dir=self.config_dir,
+                                             prefix=".config-",delete=False) as f:
+                gecici = Path(f.name)
+                json.dump(self._ayarlar,f,ensure_ascii=False,indent=2)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(gecici,self.config_file)
             return True
-        except Exception:
+        except (OSError,ValueError,TypeError):
             return False
+        finally:
+            if gecici is not None and gecici.exists():
+                try:
+                    gecici.unlink()
+                except OSError:
+                    pass
 
     def getir(self, anahtar: str, varsayilan: Any = None) -> Any:
         """Belirtilen ayar değerini döndürür."""
@@ -127,13 +140,21 @@ class ConfigManager:
             deger=_dogrula_ayar(anahtar,deger)
         except (ValueError,TypeError):
             return False
+        eski = self._ayarlar[anahtar]
         self._ayarlar[anahtar] = deger
-        return self.kaydet()
+        if self.kaydet():
+            return True
+        self._ayarlar[anahtar] = eski
+        return False
 
     def sifirla(self) -> bool:
         """Ayarları varsayılan değerlere döndürür."""
+        eski = self._ayarlar
         self._ayarlar = dict(VARSAYILAN_AYARLAR)
-        return self.kaydet()
+        if self.kaydet():
+            return True
+        self._ayarlar = eski
+        return False
 
     def tumunu_al(self) -> Dict[str, Any]:
         """Tüm ayarların bir kopyasını döndürür."""

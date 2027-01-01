@@ -62,6 +62,15 @@ class TestConfigManager(unittest.TestCase):
         self.assertEqual(self.cfg.getir("gunluk_seviyesi"), "DEBUG")
         self.assertFalse(self.cfg.belirle("gunluk_seviyesi", "YANLIS_SEVIYE"))
 
+    def test_write_failure_preserves_file_and_in_memory_value(self):
+        from unittest.mock import patch
+        original=Path(self.config_path).read_bytes()
+        with patch("kethuda.config.os.replace",side_effect=PermissionError("fixture denied")):
+            self.assertFalse(self.cfg.belirle("disk_uyari_yuzdesi",95))
+        self.assertEqual(self.cfg.getir("disk_uyari_yuzdesi"),85)
+        self.assertEqual(Path(self.config_path).read_bytes(),original)
+        self.assertEqual(list(Path(self.config_path).parent.iterdir()),[Path(self.config_path)])
+
     def test_ayarlari_sifirla(self):
         self.cfg.belirle("disk_uyari_yuzdesi", 95)
         self.assertEqual(self.cfg.getir("disk_uyari_yuzdesi"), 95)
