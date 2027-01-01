@@ -57,6 +57,11 @@ class MutationBoundaries(unittest.TestCase):
             run.assert_called_once()
         self.assertIn("permission denied", self.output.getvalue())
 
+    def test_restart_of_critical_service_is_blocked_before_executor(self):
+        with patch.object(services,"servis_kritik_mi",return_value=(True,"critical")), patch.object(services,"kullanici_onayi_al",return_value=True), patch.object(services,"guvenli_komut_calistir") as run:
+            self.assertNotEqual(CommandRouter.calistir(["servis","yeniden-baslat","ssh"]),0)
+            run.assert_not_called()
+
     def test_package_update_decline_and_permission_denial(self):
         with patch.object(packages, "kullanici_onayi_al", return_value=False), \
              patch.object(packages, "guvenli_komut_calistir") as run:

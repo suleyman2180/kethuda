@@ -196,8 +196,14 @@ def servis_yeniden_baslat(servis_adi: str) -> int:
     else:
         servis_adi_tam = servis_adi
 
+    kritik, sebep = servis_kritik_mi(servis_adi)
+    if kritik:
+        print(f"{rozet_kritik()} Yeniden başlatma engellendi: {sebep}")
+        db.kaydet("SERVİS",f"servis yeniden-baslat {servis_adi_tam}","ENGELLENDİ",False,sebep)
+        return 1
+
     baslik_yazdir(f"SERVİS YENİDEN BAŞLAT: {servis_adi_tam}")
-    onay = kullanici_onayi_al(f"'{servis_adi_tam}' servisini yeniden başlatmak istiyor musunuz?", varsayilan=True)
+    onay = kullanici_onayi_al(f"'{servis_adi_tam}' servisini yeniden başlatmak istiyor musunuz?", varsayilan=False)
     if not onay:
         print(f"{rozet_uyari()} İşlem iptal edildi.")
         return 0

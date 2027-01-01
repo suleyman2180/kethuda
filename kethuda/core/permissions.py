@@ -39,6 +39,7 @@ KRITIK_SERVISLER = {
     "gdm",
     "lightdm",
     "sddm",
+    "display-manager",
 }
 
 # Kritik korunan işlem PID ve adları
@@ -97,16 +98,16 @@ def kullanici_onayi_al(mesaj: str, varsayilan: bool = False) -> bool:
 
 def islem_kritik_mi(pid: int, ad: Optional[str] = None) -> Tuple[bool, str]:
     """Bir işlemin sonlandırılmasının yasak / kritik olup olmadığını kontrol eder."""
-    cfg = get_config()
-    if not cfg.getir("kritik_islem_korumasi", True):
-        return False, ""
-
     mevcut_pid = os.getpid()
     if pid == mevcut_pid:
         return True, "KETHUDA'nın kendi sürecini sonlandıramazsınız."
 
     if pid in KRITIK_PIDLER or pid < 10:
         return True, f"PID {pid} sistem çekirdeği veya init sürecine aittir, sonlandırılamaz."
+
+    cfg = get_config()
+    if not cfg.getir("kritik_islem_korumasi", True):
+        return False, ""
 
     if ad:
         temiz_ad = ad.lower().strip()
@@ -123,7 +124,8 @@ def servis_kritik_mi(servis_adi: str) -> Tuple[bool, str]:
         return False, ""
 
     temiz_ad = servis_adi.lower().strip()
-    if temiz_ad in KRITIK_SERVISLER or f"{temiz_ad}.service" in KRITIK_SERVISLER:
+    kisa_ad = temiz_ad[:-8] if temiz_ad.endswith(".service") else temiz_ad
+    if kisa_ad in KRITIK_SERVISLER or f"{kisa_ad}.service" in KRITIK_SERVISLER:
         return True, f"'{servis_adi}' kritik bir sistem servisidir. Durdurulması sistem kararsızlığına yol açabilir."
 
     return False, ""
