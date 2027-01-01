@@ -200,6 +200,10 @@ def paket_kaldir(paket_adi: str) -> int:
 
     # Önizleme için dry-run yap
     kod, out, err = guvenli_komut_calistir(["apt-get", "--dry-run", "remove", paket_adi])
+    if kod != 0:
+        print(f"{rozet_hata()} Kaldırma önizlemesi başarısız; işlem yapılmadı: {err}")
+        db.kaydet("PAKET", f"paket kaldir {paket_adi}", "BAŞARISIZ", False, err)
+        return 1
     print(c_dim("Kaldırma simülasyonu:"))
     for line in out.splitlines()[:10]:
         print(f"  {line}")

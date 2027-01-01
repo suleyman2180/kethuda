@@ -77,6 +77,13 @@ def turkce_normalize(metin: str) -> str:
     return "".join(sonuc)
 
 
+def _pozitif_tam_sayi(deger: str) -> Optional[int]:
+    if not isinstance(deger,str) or not deger.isascii() or not deger.isdecimal() or len(deger)>10:
+        return None
+    sayi=int(deger)
+    return sayi if 1<=sayi<=2147483647 else None
+
+
 class CommandRouter:
     """Komutları ayrıştıran ve uygun işlevlere yönlendiren sınıf."""
 
@@ -100,7 +107,10 @@ class CommandRouter:
                 return disk_listesini_goster()
             elif alt_komut in ("buyuk-dosyalar", "buyuk_dosyalar"):
                 dizin = alt_args[1] if len(alt_args) > 1 else None
-                esik = int(alt_args[2]) if len(alt_args) > 2 and alt_args[2].isdigit() else None
+                esik = _pozitif_tam_sayi(alt_args[2]) if len(alt_args)>2 else None
+                if len(alt_args)>2 and esik is None:
+                    print(f"{rozet_hata()} Pozitif bir MB eşiği belirtin.")
+                    return 1
                 return buyuk_dosyalari_bul(dizin, esik)
             elif alt_komut in ("buyuk-klasorler", "buyuk_klasorler"):
                 dizin = alt_args[1] if len(alt_args) > 1 else None
@@ -136,16 +146,18 @@ class CommandRouter:
                     return 1
                 return islem_ara(alt_args[1])
             elif alt_komut == "detay":
-                if len(alt_args) < 2 or not alt_args[1].isdigit():
+                pid=_pozitif_tam_sayi(alt_args[1]) if len(alt_args)>1 else None
+                if pid is None:
                     print(f"{rozet_hata()} Lütfen geçerli bir PID belirtin: kethuda islem detay <pid>")
                     return 1
-                return islem_detayi_goster(int(alt_args[1]))
+                return islem_detayi_goster(pid)
             elif alt_komut in ("sonlandir", "kill", "durdur"):
-                if len(alt_args) < 2 or not alt_args[1].isdigit():
+                pid=_pozitif_tam_sayi(alt_args[1]) if len(alt_args)>1 else None
+                if pid is None:
                     print(f"{rozet_hata()} Lütfen sonlandırılacak PID'yi belirtin: kethuda islem sonlandir <pid>")
                     return 1
                 zorla = len(alt_args) > 2 and alt_args[2] in ("--zorla", "-f", "zorla")
-                return islemi_sonlandir(int(alt_args[1]), zorla=zorla)
+                return islemi_sonlandir(pid, zorla=zorla)
             else:
                 print(f"{rozet_hata()} Geçersiz işlem alt komutu: '{alt_args[0]}'")
                 print(f"  {c_dim('Kullanılabilir: kethuda islem [liste | ara <kelime> | detay <pid> | sonlandir <pid>]')}")

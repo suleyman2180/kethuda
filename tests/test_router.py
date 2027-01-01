@@ -33,6 +33,21 @@ class TestCommandRouter(unittest.TestCase):
         kod = CommandRouter.calistir(["olmayan_komut_xyz"])
         self.assertEqual(kod, 1)
 
+    def test_invalid_pid_never_reaches_process_executor(self):
+        from unittest.mock import patch
+        for command,callee in (("detay","islem_detayi_goster"),("sonlandir","islemi_sonlandir")):
+            with patch("kethuda.core.command_router."+callee) as handler:
+                for invalid in ("²","0","-1","9"*5000,"2147483648"):
+                    self.assertEqual(CommandRouter.calistir(["islem",command,invalid]),1)
+                handler.assert_not_called()
+
+    def test_invalid_file_threshold_does_not_trigger_default_scan(self):
+        from unittest.mock import patch
+        with patch("kethuda.core.command_router.buyuk_dosyalari_bul") as scan:
+            for invalid in ("²","0","-1","gecersiz","9"*5000):
+                self.assertEqual(CommandRouter.calistir(["disk","buyuk-dosyalar","/tmp",invalid]),1)
+            scan.assert_not_called()
+
     def test_router_turkce_karakterli_komutlar(self):
         self.assertEqual(CommandRouter.calistir(["sürüm"]), 0)
         self.assertEqual(CommandRouter.calistir(["yardım"]), 0)

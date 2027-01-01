@@ -25,6 +25,24 @@ from kethuda.interface.colors import c_bold, c_green, c_yellow, c_red, c_dim, c_
 from kethuda.logger import log_bilgi, log_uyari, log_hata
 
 
+def _gercek_alt_dizin(home: Path, dizin: Path) -> bool:
+    """Refuse cleanup roots or ancestors that are symbolic links."""
+    try:
+        goreli = dizin.relative_to(home)
+        current = home
+        for part in goreli.parts:
+            if part in ("..","."):
+                return False
+            current = current / part
+            if current.is_symlink():
+                return False
+            if current.exists() and not current.is_dir():
+                return False
+        return True
+    except (ValueError,OSError):
+        return False
+
+
 def _dizin_boyutu_hesapla(dizin: Path) -> Tuple[int, int]:
     """Bir dizindeki dosya sayısını ve toplam bayt boyutunu döndürür."""
     if not dizin.exists():
@@ -52,7 +70,7 @@ def temizlik_alanlarini_analiz_et() -> List[Dict[str, Any]]:
 
     # 1. Çöp Kutusu (Trash)
     trash_path = home / ".local" / "share" / "Trash"
-    t_sayi, t_boyut = _dizin_boyutu_hesapla(trash_path)
+    t_sayi, t_boyut = _dizin_boyutu_hesapla(trash_path) if _gercek_alt_dizin(home,trash_path) else (0,0)
     alanlar.append(
         {
             "id": "cop_kutusu",
@@ -67,7 +85,7 @@ def temizlik_alanlarini_analiz_et() -> List[Dict[str, Any]]:
 
     # 2. Küçük Resim Önbelleği (Thumbnails)
     thumb_path = home / ".cache" / "thumbnails"
-    th_sayi, th_boyut = _dizin_boyutu_hesapla(thumb_path)
+    th_sayi, th_boyut = _dizin_boyutu_hesapla(thumb_path) if _gercek_alt_dizin(home,thumb_path) else (0,0)
     alanlar.append(
         {
             "id": "thumbnails",
@@ -84,7 +102,7 @@ def temizlik_alanlarini_analiz_et() -> List[Dict[str, Any]]:
     cache_path = home / ".cache"
     log_sayi = 0
     log_boyut = 0
-    if cache_path.exists():
+    if cache_path.exists() and _gercek_alt_dizin(home,cache_path):
         try:
             for p in cache_path.glob("**/*.log"):
                 try:
@@ -159,7 +177,7 @@ def temizlik_alanlarini_analiz_et() -> List[Dict[str, Any]]:
             "sayi": u_tmp_sayi,
             "boyut": u_tmp_boyut,
             "guvenli": True,
-            "aciklama": "Kullanıcınıza ait güvenle silinebilir geçici dosyalar",
+            "aciklama": "Yalnız bilgi; otomatik temizlenmez",
         }
     )
 
@@ -172,8 +190,8 @@ def temizlik_onizlemesini_goster() -> int:
     print(f"  {c_dim('Sistem taranıyor, silinebilecek güvenli alanlar hesaplanıyor...')}\n")
 
     alanlar = temizlik_alanlarini_analiz_et()
-    toplam_kazanc = sum(a["boyut"] for a in alanlar)
-    toplam_dosya = sum(a["sayi"] for a in alanlar)
+    toplam_kazanc = sum(a["boyut"] for a in alanlar if a["id"] != "user_tmp")
+    toplam_dosya = sum(a["sayi"] for a in alanlar if a["id"] != "user_tmp")
 
     satirlar = []
     for a in alanlar:
@@ -205,7 +223,13 @@ def temizlik_onizlemesini_goster() -> int:
 def temizligi_calistir(otomatik_onay: bool = False) -> int:
     """Kullanıcı onayı alarak temizlik işlemini güvenle yürütür."""
     baslik_yazdir("GÜVENLİ TEMİZLİK İŞLEMİ")
-    alanlar = temizlik_alanlarini_analiz_et()
+    home = Path.home()
+    roots = [home/".local/share/Trash", home/".local/share/Trash/files",
+             home/".local/share/Trash/info", home/".cache", home/".cache/thumbnails"]
+    if not all(_gercek_alt_dizin(home,d) for d in roots):
+        print(f"{rozet_hata()} Güvenli olmayan bağlantılı temizlik dizini; hiçbir işlem yapılmadı.")
+        return 1
+    alanlar = [a for a in temizlik_alanlarini_analiz_et() if a["id"] != "user_tmp"]
     toplam_kazanc = sum(a["boyut"] for a in alanlar)
     toplam_dosya = sum(a["sayi"] for a in alanlar)
 
@@ -223,62 +247,76 @@ def temizligi_calistir(otomatik_onay: bool = False) -> int:
             get_database().kaydet("TEMİZLİK", "kethuda temizlik calistir", "İPTAL_EDİLDİ", False, "Kullanıcı reddetti.")
             return 0
 
+    if not all(_gercek_alt_dizin(home,d) for d in roots):
+        print(f"{rozet_hata()} Temizlik yolu değişti; hiçbir işlem yapılmadı.")
+        return 1
     silinen_bayt = 0
     silinen_dosya = 0
     db = get_database()
     home = Path.home()
+    hatalar = []
+    # If privileged cleanup is requested, fail before local writes when denied.
+    if any(a["id"] == "apt_cache" and a["sayi"] > 0 for a in alanlar):
+        kod, _, err = guvenli_komut_calistir(["apt-get", "clean"], sudo_kullan=True)
+        if kod != 0:
+            print(f"{rozet_hata()} APT önbelleği temizlenemedi; yerel işlem başlatılmadı: {err}")
+            db.kaydet("TEMİZLİK", "kethuda temizlik calistir", "BAŞARISIZ", True, err)
+            return 1
+        log_bilgi("APT önbelleği 'apt-get clean' ile temizlendi.")
 
     # 1. Çöp Kutusu
     trash_path = home / ".local" / "share" / "Trash"
     if trash_path.exists():
         for sub in ("files", "info"):
             target_sub = trash_path / sub
-            if target_sub.exists():
+            if target_sub.exists() and _gercek_alt_dizin(home,target_sub):
                 for item in target_sub.iterdir():
                     try:
                         if item.is_file() or item.is_symlink():
-                            sz = item.stat().st_size
+                            sz = item.lstat().st_size
                             item.unlink()
                             silinen_bayt += sz
                             silinen_dosya += 1
                         elif item.is_dir():
-                            shutil.rmtree(item, ignore_errors=True)
+                            shutil.rmtree(item)
                             silinen_dosya += 1
-                    except Exception:
-                        pass
+                    except OSError as exc:
+                        hatalar.append(f"{item}: {exc}")
 
     # 2. Thumbnails
     thumb_path = home / ".cache" / "thumbnails"
-    if thumb_path.exists():
+    if thumb_path.exists() and _gercek_alt_dizin(home,thumb_path):
         for item in thumb_path.glob("**/*"):
             if item.is_file():
                 try:
-                    sz = item.stat().st_size
+                    sz = item.lstat().st_size
                     item.unlink()
                     silinen_bayt += sz
                     silinen_dosya += 1
-                except Exception:
-                    pass
+                except OSError as exc:
+                    hatalar.append(f"{item}: {exc}")
 
     # 3. Cache Logs
     cache_path = home / ".cache"
-    if cache_path.exists():
+    if cache_path.exists() and _gercek_alt_dizin(home,cache_path):
         for item in cache_path.glob("**/*.log"):
             if item.is_file():
                 try:
-                    sz = item.stat().st_size
+                    sz = item.lstat().st_size
                     item.unlink()
                     silinen_bayt += sz
                     silinen_dosya += 1
-                except Exception:
-                    pass
-
-    # 4. APT Cache (clean)
-    kod, out, err = guvenli_komut_calistir(["apt-get", "clean"], sudo_kullan=True)
-    if kod == 0:
-        log_bilgi("APT önbelleği 'apt-get clean' ile temizlendi.")
+                except OSError as exc:
+                    hatalar.append(f"{item}: {exc}")
 
     detay = f"{silinen_dosya} dosya temizlendi, {bayt_bicimlendir(silinen_bayt)} alan kazanıldı."
+    if hatalar:
+        for hata in hatalar:
+            print(f"{rozet_hata()} {hata}")
+        print(f"{rozet_uyari()} Temizlik kısmen tamamlandı: {detay}")
+        db.kaydet("TEMİZLİK", "kethuda temizlik calistir", "BAŞARISIZ", True,
+                   f"{detay} {len(hatalar)} hata.")
+        return 1
     db.kaydet("TEMİZLİK", "kethuda temizlik calistir", "BAŞARILI", True, detay)
     log_bilgi(f"Temizlik tamamlandı: {detay}")
 

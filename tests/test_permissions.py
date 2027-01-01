@@ -38,6 +38,18 @@ class TestPermissions(unittest.TestCase):
         kritik_degil, _ = servis_kritik_mi("ozel-servisim.service")
         self.assertFalse(kritik_degil)
 
+    def test_critical_service_short_and_full_names_match(self):
+        for name in ("gdm.service","lightdm.service","sddm.service","display-manager.service"):
+            self.assertTrue(servis_kritik_mi(name)[0],name)
+
+    def test_self_and_reserved_pids_protected_even_if_optional_name_guard_disabled(self):
+        from unittest.mock import Mock,patch
+        cfg=Mock();cfg.getir.return_value=False
+        with patch("kethuda.core.permissions.get_config",return_value=cfg):
+            self.assertTrue(islem_kritik_mi(os.getpid(),"python")[0])
+            self.assertTrue(islem_kritik_mi(1,"init")[0])
+            self.assertFalse(islem_kritik_mi(99999,"ordinary")[0])
+
     def test_guvenli_komut_calistir(self):
         kod, stdout, stderr = guvenli_komut_calistir(["echo", "kethuda_test"])
         self.assertEqual(kod, 0)

@@ -194,6 +194,9 @@ def islemi_sonlandir(pid: int, zorla: bool = False) -> int:
     except psutil.NoSuchProcess:
         print(f"{rozet_hata()} PID {pid} mevcut değil.")
         return 1
+    except psutil.AccessDenied:
+        print(f"{rozet_hata()} PID {pid} bilgisine erişim reddedildi; işlem yapılmadı.")
+        return 1
 
     # Kritik işlem koruma kontrolü
     kritik, sebep = islem_kritik_mi(pid, ad)
@@ -222,13 +225,18 @@ def islemi_sonlandir(pid: int, zorla: bool = False) -> int:
 
         # Sürecin durmasını bekle
         gone, alive = psutil.wait_procs([proc], timeout=3)
-        if alive:
+        if alive and not zorla:
             print(f"{rozet_uyari()} İşlem SIGTERM ile kapanmadı. Zorla kapatma (SIGKILL) gerekiyor.")
             zorla_onay = kullanici_onayi_al("Zorla sonlandırılsın mı (SIGKILL)?", varsayilan=False)
             if zorla_onay:
                 for p in alive:
                     p.kill()
-                psutil.wait_procs(alive, timeout=2)
+                _, alive = psutil.wait_procs(alive, timeout=2)
+        if alive:
+            detay = "Süreç zaman sınırı içinde kapanmadı; sonlandırma doğrulanamadı."
+            print(f"{rozet_uyari()} {detay}")
+            db.kaydet("İŞLEM",f"islem sonlandir {pid}","BAŞARISIZ",True,detay)
+            return 1
 
         print(f"{rozet_tamam()} PID {pid} ({ad}) süreci başarıyla sonlandırıldı.")
         db.kaydet("İŞLEM", f"islem sonlandir {pid}", "BAŞARILI", True, f"{ad} sonlandırıldı.")
