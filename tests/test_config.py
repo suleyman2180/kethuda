@@ -38,6 +38,25 @@ class TestConfigManager(unittest.TestCase):
         # Geçersiz sayısal değer
         self.assertFalse(self.cfg.belirle("buyuk_dosya_esigi_mb", "gecersiz_sayi"))
 
+    def test_invalid_boolean_never_disables_confirmation(self):
+        self.assertFalse(self.cfg.belirle("onay_istensin", "evte"))
+        self.assertTrue(self.cfg.getir("onay_istensin"))
+        self.assertTrue(self.cfg.belirle("onay_istensin", "hayır"))
+        self.assertFalse(self.cfg.getir("onay_istensin"))
+
+    def test_range_and_unknown_setting_validation(self):
+        for key,value in (("disk_uyari_yuzdesi",101),("disk_uyari_yuzdesi",-1),("buyuk_dosya_esigi_mb",0),("buyuk_klasor_esigi_mb",-9),("bilinmeyen",123)):
+            self.assertFalse(self.cfg.belirle(key,value))
+
+    def test_invalid_persisted_values_restore_safe_defaults(self):
+        import json
+        Path(self.config_path).write_text(json.dumps({"onay_istensin":"maybe","kritik_islem_korumasi":None,"disk_uyari_yuzdesi":-9,"renkler":False}))
+        loaded=ConfigManager(custom_path=self.config_path)
+        self.assertTrue(loaded.getir("onay_istensin"))
+        self.assertTrue(loaded.getir("kritik_islem_korumasi"))
+        self.assertEqual(loaded.getir("disk_uyari_yuzdesi"),85)
+        self.assertFalse(loaded.getir("renkler"))
+
     def test_gunluk_seviyesi_dogrulama(self):
         self.assertTrue(self.cfg.belirle("gunluk_seviyesi", "DEBUG"))
         self.assertEqual(self.cfg.getir("gunluk_seviyesi"), "DEBUG")

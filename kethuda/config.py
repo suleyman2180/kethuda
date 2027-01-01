@@ -22,6 +22,44 @@ VARSAYILAN_AYARLAR: Dict[str, Any] = {
 }
 
 
+def _dogrula_ayar(anahtar: str, deger: Any) -> Any:
+    """Convert only recognized, valid values; invalid values fail closed."""
+    if anahtar not in VARSAYILAN_AYARLAR:
+        raise ValueError("Bilinmeyen ayar")
+    default=VARSAYILAN_AYARLAR[anahtar]
+    if isinstance(default,bool):
+        if isinstance(deger,bool):
+            return deger
+        if isinstance(deger,(str,int)):
+            text=str(deger).strip().lower()
+            if text in ("1","true","evet","e","acik","açık","aktif","on"):
+                return True
+            if text in ("0","false","hayir","hayır","h","kapali","kapalı","pasif","off"):
+                return False
+        raise ValueError("Geçersiz boolean")
+    if isinstance(default,int):
+        if isinstance(deger,bool) or not isinstance(deger,(int,str)):
+            raise ValueError("Tam sayı gerekli")
+        deger=int(deger)
+        if anahtar=="disk_uyari_yuzdesi":
+            if not 1 <= deger <= 100:
+                raise ValueError("Yüzde 1-100 arası olmalı")
+        elif deger <= 0:
+            raise ValueError("Pozitif eşik gerekli")
+        return deger
+    if not isinstance(deger,str):
+        raise ValueError("Metin gerekli")
+    if anahtar=="gunluk_seviyesi":
+        deger=deger.upper()
+        if deger not in ("DEBUG","INFO","WARNING","ERROR","CRITICAL"):
+            raise ValueError("Geçersiz günlük seviyesi")
+    elif anahtar=="cikti_bicimi":
+        deger=deger.lower()
+        if deger not in ("standart","tablo","sade"):
+            raise ValueError("Geçersiz biçim")
+    return deger
+
+
 class ConfigManager:
     """KETHUDA merkezi yapılandırma yöneticisi."""
 
@@ -61,7 +99,10 @@ class ConfigManager:
                 if isinstance(veriler, dict):
                     # Eksik anahtarları varsayılanlarla tamamla
                     for k, v in VARSAYILAN_AYARLAR.items():
-                        self._ayarlar[k] = veriler.get(k, v)
+                        try:
+                            self._ayarlar[k] = _dogrula_ayar(k,veriler.get(k,v))
+                        except (ValueError,TypeError):
+                            self._ayarlar[k] = v
         except Exception:
             # Okuma hatasında varsayılanlara dön
             self._ayarlar = dict(VARSAYILAN_AYARLAR)
@@ -82,26 +123,10 @@ class ConfigManager:
 
     def belirle(self, anahtar: str, deger: Any) -> bool:
         """Bir ayarı günceller ve kaydeder."""
-        # Tip dönüşümlerini ve doğrulamalarını yap
-        if anahtar in ("renkler", "onay_istensin", "kritik_islem_korumasi", "kritik_servis_korumasi"):
-            if isinstance(deger, str):
-                deger = deger.strip().lower() in ("1", "true", "evet", "e", "acik", "aktif", "on")
-            else:
-                deger = bool(deger)
-        elif anahtar in ("buyuk_dosya_esigi_mb", "buyuk_klasor_esigi_mb", "disk_uyari_yuzdesi"):
-            try:
-                deger = int(deger)
-            except (ValueError, TypeError):
-                return False
-        elif anahtar == "gunluk_seviyesi":
-            deger = str(deger).upper()
-            if deger not in ("DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"):
-                return False
-        elif anahtar == "cikti_bicimi":
-            deger = str(deger).lower()
-            if deger not in ("standart", "tablo", "sade"):
-                return False
-
+        try:
+            deger=_dogrula_ayar(anahtar,deger)
+        except (ValueError,TypeError):
+            return False
         self._ayarlar[anahtar] = deger
         return self.kaydet()
 
