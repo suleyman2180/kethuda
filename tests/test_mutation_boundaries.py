@@ -92,6 +92,32 @@ class MutationBoundaries(unittest.TestCase):
             self.assertNotEqual(CommandRouter.calistir(["temizlik", "calistir"]), 0)
             self.assertEqual(fixture.read_text(), "keep")
 
+    def test_cleanup_refuses_linked_trash_root_without_touching_target(self):
+        outside=self.home/"documents"
+        (outside/"files").mkdir(parents=True)
+        kept=outside/"files"/"keep.txt"
+        kept.write_text("valuable")
+        link=self.home/".local/share/Trash"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(outside,target_is_directory=True)
+        areas=[{"id":"cop_kutusu","sayi":1,"boyut":8}]
+        with patch.object(cleanup,"temizlik_alanlarini_analiz_et",return_value=areas), patch.object(cleanup,"kullanici_onayi_al",return_value=True), patch.object(cleanup,"guvenli_komut_calistir") as run:
+            self.assertNotEqual(CommandRouter.calistir(["temizlik","calistir"]),0)
+            self.assertEqual(kept.read_text(),"valuable")
+            run.assert_not_called()
+
+    def test_cleanup_refuses_linked_parent_cache(self):
+        outside=self.home/"documents"
+        outside.mkdir()
+        kept=outside/"keep.log"
+        kept.write_text("valuable")
+        (self.home/".cache").symlink_to(outside,target_is_directory=True)
+        areas=[{"id":"cache_logs","sayi":1,"boyut":8}]
+        with patch.object(cleanup,"temizlik_alanlarini_analiz_et",return_value=areas), patch.object(cleanup,"kullanici_onayi_al",return_value=True), patch.object(cleanup,"guvenli_komut_calistir") as run:
+            self.assertNotEqual(CommandRouter.calistir(["temizlik","calistir"]),0)
+            self.assertEqual(kept.read_text(),"valuable")
+            run.assert_not_called()
+
     def test_cleanup_apt_permission_denial_not_success(self):
         fixture = self.home / ".cache/thumbnails/fixture"
         fixture.parent.mkdir(parents=True)
