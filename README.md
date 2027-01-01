@@ -157,3 +157,7 @@ python3 -m unittest discover -s tests -p "test_*.py" -v
 - Komut çalıştırmalarında asla `shell=True` kullanılmaz; güvenli bağımsız argüman listeleri (`subprocess.run(["cmd", "arg"])`) ile komut enjeksiyonu engellenmiştir.
 - Süreç ve servis sonlandırmalarında kritik bileşenler (systemd, kernel, dbus, network) program tarafından filtrelenir ve kullanıcıdan açık onay istenir.
 - Yapılandırma ve işlem geçmişi yalnızca geçerli kullanıcının erişebileceği `0700` izinli güvenli dizinlerde (`~/.config/kethuda`, `~/.local/share/kethuda`) saklanır.
+
+## Güvenli kullanım notu
+
+Ayar değerleri açıkça doğrulanır; geçersiz yazım koruma veya onay ayarını değiştirmez. Temizlikte sembolik bağlantı olan kullanıcı önbelleği/çöp kutusu kökü reddedilir. Sistem servisleri için tek, açık bir birim adı gerekir; desenler, seçenekler ve dosya yolları kabul edilmez. Kritik servislerin durdurulması, yeniden başlatılması ve devre dışı bırakılması koruma kapsamındadır. Süreç kapanması doğrulanmadığında işlem başarı olarak raporlanmaz. Gerçek sistemde değişiklik yapmadan önce işlem önizlemesini ve açıklamaları okuyun.

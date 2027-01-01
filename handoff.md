@@ -31,3 +31,12 @@ Bu devirde yalnızca belge değişti. Bulgular seçili dosyaların statik incele
 - P2: izin reddi açık hata; başarısız paket kaldırma önizlemesi gerçek kaldırmayı başlatmaz; APT önbelleği izin reddi yerel temizlikten önce durdurur ve başarısız dosya işlemi başarı olarak kaydedilmez. 7 yönlendirici/izin regresyonu (4'ü bazda başarısız); mutating subprocess'ler mock, yerel dosyalar geçici HOME. /tmp yalnız bilgi amaçlı analiz.
 - P3: 36 üretilmiş .pyc dosyası Git takibinden çıkarıldı, kaynaklar ve kullanıcı verisi korunuyor; .gitignore eklendi. Python 3.12.16 ortamında 54/54 test, shell syntax ve diff kontrolü başarılı. CI Python 3.8 ve 3.12 matrisi eklendi; uzak çalıştırma sonucu ayrıca doğrulanacak.
 - Kalan: gerçek kullanıcının Ubuntu cihazı ve sudo/systemd/APT mutasyonları test edilmedi; bunlar bu kapsamın dışındadır. Ocak 6 oturumu yalnız kalan doğrulama için.
+
+## 1 Ocak 2027 — Yerel güvenlik regresyonları
+
+- Önceki P1/P2/P3 çalışma dalı 11a5a70 korunarak sürdürüldü. Eski onay/kritik koruma anahtarlarında yazım hatası veya bozuk JSON, artık korumayı sessizce kapatmıyor. Sayısal sınırlar doğrulanıyor. Ayar dosyası atomik yazılıyor; yazma reddedilirse eski dosya ve bellek durumu korunuyor.
+- Temizlik kökü/ata dizini sembolik bağlantı ise işlem başlamadan duruyor. Çöp kutusu ve önbellek için bağlantılı test hedefindeki örnek belge korunuyor. Aktif filesystem yarışları ve farklı dosya sistemi/mount koşulları ayrıca sınanmalıdır; bu kontroller gerçek dosyalarda çalıştırılmadı.
+- Süreç kapanması doğrulanmadan başarı yazılmıyor. Yetki reddi, SIGTERM sonrası zorla kapatmanın reddi ve SIGKILL zaman aşımı test edildi. Kendi PID'si ve ayrılmış sistem PID'leri korunuyor.
+- Kritik servisin yeniden başlatılması engelleniyor; tam/kısa birim isimleri aynı koruma listesiyle eşleşiyor. Joker desen, komut seçeneği ve dosya yolu gibi servis adları ile geçersiz PID/eşik yönlendirmeye giremiyor.
+- 70/70 yerel test, Python 3.8 ve 3.12 üzerinde 70'er başarılı test, paket bağımlılık kontrolü ve giriş noktası: [CI 53123448532](https://github.com/suleyman2180/kethuda/actions/runs/53123448532), kaynak 071c6887faaf3ecb5e0ad9e3a337bab00103c89c. Testler geçici HOME ve sahte sistem yürütücüleriyle yapıldı; gerçek sudo/APT/systemd, kullanıcı dosyaları ve kullanıcı cihazı etkilenmedi.
+- Kalan gerçek iş: kullanıcı cihazında kurulum ve sistem araçlarının uyumluluğu ayrı yetkiyle doğrulanabilir. Main değişmedi. Tamamlanmış testleri yalnız commit hedefi için tekrarlamayın.
