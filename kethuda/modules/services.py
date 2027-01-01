@@ -4,6 +4,7 @@ Ubuntu systemd altyapısı üzerinden servisleri güvenli bir şekilde denetler 
 """
 
 import shutil
+import re
 from typing import List, Dict, Any, Optional
 from kethuda.core.permissions import (
     servis_kritik_mi,
@@ -25,6 +26,14 @@ from kethuda.interface.output import (
 )
 from kethuda.interface.colors import c_bold, c_green, c_yellow, c_red, c_cyan, c_dim
 from kethuda.logger import log_bilgi, log_uyari, log_hata
+
+
+def _servis_adi_normalize(servis_adi: str) -> Optional[str]:
+    """One explicit service unit, never a wildcard, option or pathname."""
+    if not isinstance(servis_adi,str) or not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.:@-]{0,246}",servis_adi):
+        print(f"{rozet_hata()} Geçerli, tek bir servis adı belirtin (joker karakter veya seçenek kabul edilmez).")
+        return None
+    return servis_adi if servis_adi.endswith(".service") else servis_adi+".service"
 
 
 def systemctl_mevcut_mu() -> bool:
@@ -97,10 +106,9 @@ def servis_durumu_goster(servis_adi: str) -> int:
         print(f"{rozet_hata()} 'systemctl' aracı bu sistemde bulunamadı.")
         return 1
 
-    if not servis_adi.endswith(".service"):
-        servis_adi_tam = f"{servis_adi}.service"
-    else:
-        servis_adi_tam = servis_adi
+    servis_adi_tam = _servis_adi_normalize(servis_adi)
+    if servis_adi_tam is None:
+        return 1
 
     baslik_yazdir(f"SERVİS DURUMU: {servis_adi_tam}")
 
@@ -132,10 +140,9 @@ def servis_durumu_goster(servis_adi: str) -> int:
 def servis_baslat(servis_adi: str) -> int:
     """Bir servisi başlatır (sudo yetkisi gerekebilir)."""
     db = get_database()
-    if not servis_adi.endswith(".service"):
-        servis_adi_tam = f"{servis_adi}.service"
-    else:
-        servis_adi_tam = servis_adi
+    servis_adi_tam = _servis_adi_normalize(servis_adi)
+    if servis_adi_tam is None:
+        return 1
 
     baslik_yazdir(f"SERVİS BAŞLAT: {servis_adi_tam}")
     onay = kullanici_onayi_al(f"'{servis_adi_tam}' servisini başlatmak istiyor musunuz?", varsayilan=True)
@@ -158,10 +165,9 @@ def servis_baslat(servis_adi: str) -> int:
 def servis_durdur(servis_adi: str) -> int:
     """Bir servisi kritik kontrollerden geçirerek durdurur."""
     db = get_database()
-    if not servis_adi.endswith(".service"):
-        servis_adi_tam = f"{servis_adi}.service"
-    else:
-        servis_adi_tam = servis_adi
+    servis_adi_tam = _servis_adi_normalize(servis_adi)
+    if servis_adi_tam is None:
+        return 1
 
     kritik, sebep = servis_kritik_mi(servis_adi)
     if kritik:
@@ -191,10 +197,9 @@ def servis_durdur(servis_adi: str) -> int:
 def servis_yeniden_baslat(servis_adi: str) -> int:
     """Bir servisi yeniden başlatır."""
     db = get_database()
-    if not servis_adi.endswith(".service"):
-        servis_adi_tam = f"{servis_adi}.service"
-    else:
-        servis_adi_tam = servis_adi
+    servis_adi_tam = _servis_adi_normalize(servis_adi)
+    if servis_adi_tam is None:
+        return 1
 
     kritik, sebep = servis_kritik_mi(servis_adi)
     if kritik:
@@ -248,10 +253,9 @@ def etkin_servisleri_listele() -> int:
 def servis_devre_disi_birak(servis_adi: str) -> int:
     """Bir servisin açılışta başlamasını engeller (disable)."""
     db = get_database()
-    if not servis_adi.endswith(".service"):
-        servis_adi_tam = f"{servis_adi}.service"
-    else:
-        servis_adi_tam = servis_adi
+    servis_adi_tam = _servis_adi_normalize(servis_adi)
+    if servis_adi_tam is None:
+        return 1
 
     kritik, sebep = servis_kritik_mi(servis_adi)
     if kritik:

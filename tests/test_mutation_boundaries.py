@@ -62,6 +62,18 @@ class MutationBoundaries(unittest.TestCase):
             self.assertNotEqual(CommandRouter.calistir(["servis","yeniden-baslat","ssh"]),0)
             run.assert_not_called()
 
+    def test_service_pattern_and_option_arguments_rejected(self):
+        with patch.object(services,"systemctl_mevcut_mu",return_value=True), patch.object(services,"kullanici_onayi_al",return_value=True), patch.object(services,"guvenli_komut_calistir",return_value=(0,"","")) as run:
+            for action in ("durum","baslat","durdur","yeniden-baslat","devre-disi"):
+                for invalid in ("*.service","--all","some service","/tmp/fixture"):
+                    self.assertNotEqual(CommandRouter.calistir(["servis",action,invalid]),0)
+            run.assert_not_called()
+
+    def test_valid_explicit_instance_is_normalized(self):
+        with patch.object(services,"kullanici_onayi_al",return_value=True), patch.object(services,"guvenli_komut_calistir",return_value=(0,"","")) as run:
+            self.assertEqual(CommandRouter.calistir(["servis","baslat","fixture@instance"]),0)
+            run.assert_called_once_with(["systemctl","start","fixture@instance.service"],sudo_kullan=True)
+
     def test_package_update_decline_and_permission_denial(self):
         with patch.object(packages, "kullanici_onayi_al", return_value=False), \
              patch.object(packages, "guvenli_komut_calistir") as run:
