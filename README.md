@@ -1,3 +1,13 @@
+<!-- SerUP brand -->
+<p align="center">
+  <a href="https://serup.com.tr/">
+    <img src="assets/brand/serup-badge.png" width="72" height="72" alt="SerUP amblemi">
+  </a>
+  <br>
+  <strong><a href="https://serup.com.tr/">SerUP</a></strong>
+</p>
+<!-- /SerUP brand -->
+
 # KETHUDA (v1.0.0)
 
 **Ubuntu/Linux Modüler Bilgisayar ve Sistem Yönetim Aracı**
@@ -161,3 +171,4 @@ python3 -m unittest discover -s tests -p "test_*.py" -v
 ## Güvenli kullanım notu
 
 Ayar değerleri açıkça doğrulanır; geçersiz yazım koruma veya onay ayarını değiştirmez. Temizlikte sembolik bağlantı olan kullanıcı önbelleği/çöp kutusu kökü reddedilir. Sistem servisleri için tek, açık bir birim adı gerekir; desenler, seçenekler ve dosya yolları kabul edilmez. Kritik servislerin durdurulması, yeniden başlatılması ve devre dışı bırakılması koruma kapsamındadır. Süreç kapanması doğrulanmadığında işlem başarı olarak raporlanmaz. Gerçek sistemde değişiklik yapmadan önce işlem önizlemesini ve açıklamaları okuyun.
+
